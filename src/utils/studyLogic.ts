@@ -1,11 +1,18 @@
 import type {
+  Achievement,
+  CoachAdvice,
+  CoachPlan,
+  CoachReminder,
+  ConfidenceBucket,
   ConfidenceRating,
   DailyStudyTotal,
+  ExamCountdown,
   SmartAlert,
   StudyFilters,
   StudySession,
   SubjectStats,
   ValidationErrors,
+  WeeklyConsistencyStats,
 } from '../types/study';
 
 export const PRESET_SUBJECTS = [
@@ -496,4 +503,412 @@ export function generateSmartAlerts(
   }
 
   return alerts;
+}
+
+export function getTodayMinutes(
+  sessions: StudySession[],
+  todayStr: string = getLocalTodayISO(),
+): number {
+  return sessions.reduce((sum, s) => (s.date === todayStr ? sum + s.minutes : sum), 0);
+}
+
+export function getTodaySessionCount(
+  sessions: StudySession[],
+  todayStr: string = getLocalTodayISO(),
+): number {
+  return sessions.reduce((count, s) => (s.date === todayStr ? count + 1 : count), 0);
+}
+
+export function getOverallConfidence(sessions: StudySession[]): number | null {
+  if (sessions.length === 0) return null;
+  const total = sessions.reduce((sum, s) => sum + s.confidence, 0);
+  return total / sessions.length;
+}
+
+export function computeLongestSession(sessions: StudySession[]): StudySession | null {
+  if (sessions.length === 0) return null;
+  return [...sessions].sort((a, b) => {
+    if (b.minutes !== a.minutes) return b.minutes - a.minutes;
+    return b.date.localeCompare(a.date);
+  })[0];
+}
+
+export function computeBestStreak(sessions: StudySession[]): number {
+  if (sessions.length === 0) return 0;
+  const uniqueDates = Array.from(
+    new Set(sessions.map((s) => s.date).filter((d) => parseISODateStrict(d) !== null)),
+  ).sort((a, b) => a.localeCompare(b));
+
+  if (uniqueDates.length === 0) return 0;
+  let best = 1;
+  let current = 1;
+
+  for (let i = 1; i < uniqueDates.length; i++) {
+    if (diffDaysISO(uniqueDates[i], uniqueDates[i - 1]) === 1) {
+      current += 1;
+      if (current > best) best = current;
+    } else {
+      current = 1;
+    }
+  }
+  return best;
+}
+
+export function computeAchievements(
+  sessions: StudySession[],
+  weeklyGoalHours: number,
+  todayStr: string = getLocalTodayISO(),
+): Achievement[] {
+  const totalSessions = sessions.length;
+  const bestStreak = computeBestStreak(sessions);
+  const longestSession = computeLongestSession(sessions);
+  const longestMinutes = longestSession?.minutes ?? 0;
+  const weeklyMinutes = getWeeklyTotalMinutes(sessions, todayStr);
+  const progress = getWeeklyProgress(weeklyMinutes, weeklyGoalHours);
+  const subjectStats = computeSubjectStats(sessions, todayStr);
+  const subjectCount = subjectStats.length;
+  const totalMinutesAllTime = sessions.reduce((sum, s) => sum + s.minutes, 0);
+  const overallConf = getOverallConfidence(sessions) ?? 0;
+
+  return [
+    {
+      id: 'first-session',
+      title: 'First Step',
+      description: 'Log your very first study session.',
+      unlocked: totalSessions >= 1,
+      progressText: `${Math.min(1, totalSessions)} / 1 session`,
+      progressPercent: totalSessions >= 1 ? 100 : 0,
+      category: 'consistency',
+    },
+    {
+      id: 'streak-3-days',
+      title: '3-Day Streak',
+      description: 'Study on 3 consecutive calendar days.',
+      unlocked: bestStreak >= 3,
+      progressText: `${Math.min(3, bestStreak)} / 3 days`,
+      progressPercent: Math.min(100, Math.round((bestStreak / 3) * 100)),
+      category: 'streak',
+    },
+    {
+      id: 'streak-7-days',
+      title: '7-Day Streak',
+      description: 'Maintain a full week of daily study.',
+      unlocked: bestStreak >= 7,
+      progressText: `${Math.min(7, bestStreak)} / 7 days`,
+      progressPercent: Math.min(100, Math.round((bestStreak / 7) * 100)),
+      category: 'streak',
+    },
+    {
+      id: 'longest-60',
+      title: 'Deep Focus (60m)',
+      description: 'Complete a single study session of 60 minutes or longer.',
+      unlocked: longestMinutes >= 60,
+      progressText:
+        longestSession !== null
+          ? `Best: ${longestMinutes} min (${longestSession.subject})`
+          : '0 / 60 min',
+      progressPercent: Math.min(100, Math.round((longestMinutes / 60) * 100)),
+      category: 'focus',
+    },
+    {
+      id: 'longest-90',
+      title: 'Marathon Session (90m)',
+      description: 'Sustain a 90-minute single study block.',
+      unlocked: longestMinutes >= 90,
+      progressText: `${Math.min(90, longestMinutes)} / 90 min`,
+      progressPercent: Math.min(100, Math.round((longestMinutes / 90) * 100)),
+      category: 'focus',
+    },
+    {
+      id: 'weekly-goal-crusher',
+      title: 'Weekly Goal Achieved',
+      description: 'Hit 100% of your weekly study-hours target.',
+      unlocked: progress.goalMet,
+      progressText: `${progress.clampedPercent}% of goal`,
+      progressPercent: progress.clampedPercent,
+      category: 'consistency',
+    },
+    {
+      id: 'balanced-subjects',
+      title: 'Well-Rounded',
+      description: 'Log study sessions across at least 4 different subjects.',
+      unlocked: subjectCount >= 4,
+      progressText: `${Math.min(4, subjectCount)} / 4 subjects`,
+      progressPercent: Math.min(100, Math.round((subjectCount / 4) * 100)),
+      category: 'mastery',
+    },
+    {
+      id: 'ten-hours-total',
+      title: '10-Hour Milestone',
+      description: 'Accumulate 10 total hours of logged study.',
+      unlocked: totalMinutesAllTime >= 600,
+      progressText: `${formatHoursDecimal(totalMinutesAllTime / 60)} / 10 hrs`,
+      progressPercent: Math.min(100, Math.round((totalMinutesAllTime / 600) * 100)),
+      category: 'mastery',
+    },
+    {
+      id: 'confident-learner',
+      title: 'Confidence Builder',
+      description: 'Reach 4.0/5 overall confidence across 3+ sessions.',
+      unlocked: totalSessions >= 3 && overallConf >= 4.0,
+      progressText:
+        totalSessions >= 3
+          ? `${overallConf.toFixed(1)} / 4.0 avg`
+          : `${totalSessions} / 3 sessions`,
+      progressPercent:
+        totalSessions === 0
+          ? 0
+          : totalSessions < 3
+            ? Math.round((totalSessions / 3) * 50)
+            : Math.min(100, Math.round((overallConf / 4.0) * 100)),
+      category: 'mastery',
+    },
+  ];
+}
+
+export function computeConfidenceDistribution(sessions: StudySession[]): ConfidenceBucket[] {
+  const ratings: ConfidenceRating[] = [5, 4, 3, 2, 1];
+  const totalSessions = sessions.length;
+
+  return ratings.map((rating) => {
+    const matching = sessions.filter((s) => s.confidence === rating);
+    const count = matching.length;
+    const totalMinutes = matching.reduce((sum, s) => sum + s.minutes, 0);
+    const sharePercent = totalSessions > 0 ? Math.round((count / totalSessions) * 100) : 0;
+    return {
+      rating,
+      count,
+      totalMinutes,
+      sharePercent,
+    };
+  });
+}
+
+export function computeWeeklyConsistency(
+  sessions: StudySession[],
+  todayStr: string = getLocalTodayISO(),
+): WeeklyConsistencyStats {
+  const weeklyDates = new Set<string>();
+  let weeklyMinutes = 0;
+
+  for (const s of sessions) {
+    if (isInLast7Days(s.date, todayStr)) {
+      weeklyDates.add(s.date);
+      weeklyMinutes += s.minutes;
+    }
+  }
+
+  const activeDays = weeklyDates.size;
+  return {
+    activeDays,
+    totalDays: 7,
+    consistencyPercent: Math.round((activeDays / 7) * 100),
+    averageMinutesPerActiveDay: activeDays > 0 ? Math.round(weeklyMinutes / activeDays) : 0,
+  };
+}
+
+/**
+ * Generates personalized Study Coach recommendations and reminders
+ * from session history, confidence scores, goal progress, and exam dates.
+ */
+export function generateCoachPlan(
+  sessions: StudySession[],
+  exams: ExamCountdown[],
+  weeklyGoalHours: number,
+  todayStr: string = getLocalTodayISO(),
+): CoachPlan {
+  const advices: CoachAdvice[] = [];
+  const reminders: CoachReminder[] = [];
+
+  const todayMinutes = getTodayMinutes(sessions, todayStr);
+  const weeklyMinutes = getWeeklyTotalMinutes(sessions, todayStr);
+  const progress = getWeeklyProgress(weeklyMinutes, weeklyGoalHours);
+  const subjectStats = computeSubjectStats(sessions, todayStr);
+  const weakest = getWeakestSubject(subjectStats);
+  const streak = computeStudyStreak(sessions, todayStr);
+
+  // Empty state onboarding
+  if (sessions.length === 0) {
+    return {
+      readinessLabel: 'Ready to start',
+      summary: 'Log your first study session or start a focus timer to unlock personalized study guidance.',
+      advices: [
+        {
+          id: 'coach-start',
+          priority: 'high',
+          category: 'Getting started',
+          title: 'Build your baseline today',
+          message: 'Start with a focused 25-minute block on your top priority subject and rate your confidence.',
+          rationale: 'No study sessions recorded yet.',
+          cta: { label: 'Start 25m Focus', type: 'open-focus', minutes: 25 },
+        },
+      ],
+      reminders: [
+        {
+          id: 'rem-first-log',
+          title: 'Log your first session (at least 15–25 min)',
+          dueLabel: 'Today',
+          urgency: 'urgent',
+          cta: { label: 'Log session', type: 'log-subject' },
+        },
+      ],
+    };
+  }
+
+  // Today's momentum check
+  if (todayMinutes === 0) {
+    const suggestedSubject = weakest?.subject;
+    advices.push({
+      id: 'coach-today-zero',
+      priority: 'high',
+      category: 'Daily momentum',
+      title: 'No study logged today yet',
+      message: suggestedSubject
+        ? `Protect your ${streak > 0 ? `${streak}-day ` : ''}streak with a short 25-minute ${suggestedSubject} session today.`
+        : 'Complete one focused 25-minute block today to keep your momentum going.',
+      rationale: 'No study time logged yet today.',
+      cta: suggestedSubject
+        ? { label: `Log ${suggestedSubject}`, type: 'log-subject', subject: suggestedSubject, minutes: 25 }
+        : { label: 'Start 25m Focus', type: 'open-focus', minutes: 25 },
+    });
+    reminders.push({
+      id: 'rem-today-block',
+      title: suggestedSubject ? `Study ${suggestedSubject} for 25 min today` : 'Complete 25 min study block today',
+      dueLabel: 'Today',
+      urgency: 'urgent',
+      cta: { label: 'Start focus', type: 'open-focus', minutes: 25 },
+    });
+  } else {
+    reminders.push({
+      id: 'rem-today-done',
+      title: `Daily study logged (${formatMinutesReadable(todayMinutes)} today)`,
+      dueLabel: 'Completed today',
+      urgency: 'done',
+    });
+  }
+
+  // Neglected subjects (>= 3 days inactive)
+  const inactiveSubjects = subjectStats
+    .filter((s) => s.daysSinceLastStudied >= 3)
+    .sort((a, b) => b.daysSinceLastStudied - a.daysSinceLastStudied);
+
+  for (const stat of inactiveSubjects.slice(0, 2)) {
+    advices.push({
+      id: `coach-inactive-${stat.subject.toLowerCase()}`,
+      priority: 'high',
+      category: 'Revision reminder',
+      title: `Revisit ${stat.subject} (${stat.daysSinceLastStudied} days inactive)`,
+      message: `You haven’t reviewed ${stat.subject} since ${formatDisplayDate(stat.lastStudiedDate, todayStr)}. A quick 30-minute recall session prevents forgetting.`,
+      rationale: `${stat.daysSinceLastStudied} days since your last ${stat.subject} session.`,
+      cta: { label: `Log ${stat.subject}`, type: 'log-subject', subject: stat.subject, minutes: 30 },
+    });
+    reminders.push({
+      id: `rem-revise-${stat.subject.toLowerCase()}`,
+      title: `Revise ${stat.subject} (${stat.daysSinceLastStudied}d gap)`,
+      dueLabel: 'Overdue · 3+ days',
+      urgency: 'urgent',
+      cta: { label: `Log ${stat.subject}`, type: 'log-subject', subject: stat.subject, minutes: 30 },
+    });
+  }
+
+  // Weakest subject confidence intervention
+  if (weakest && weakest.avgConfidence <= 3.0) {
+    advices.push({
+      id: `coach-weakest-${weakest.subject.toLowerCase()}`,
+      priority: weakest.avgConfidence <= 2.2 ? 'high' : 'medium',
+      category: 'Weakest subject',
+      title: `Strengthen ${weakest.subject} (${weakest.avgConfidence.toFixed(1)}/5 confidence)`,
+      message: `${weakest.subject} currently has your lowest confidence score. Break it into a 30–45 minute practice session focused on problem areas.`,
+      rationale: `Lowest average confidence (${weakest.avgConfidence.toFixed(1)}/5 across ${weakest.sessionCount} ${weakest.sessionCount === 1 ? 'session' : 'sessions'}).`,
+      cta: { label: `Practice ${weakest.subject}`, type: 'log-subject', subject: weakest.subject, minutes: 45 },
+    });
+  }
+
+  // Upcoming exam proximity check (within 14 days)
+  const upcomingExams = exams
+    .map((exam) => ({ ...exam, daysLeft: diffDaysISO(exam.examDate, todayStr) }))
+    .filter((exam) => exam.daysLeft >= 0 && exam.daysLeft <= 14)
+    .sort((a, b) => a.daysLeft - b.daysLeft);
+
+  if (upcomingExams.length > 0) {
+    const nextExam = upcomingExams[0];
+    const matchingStat = subjectStats.find(
+      (s) => s.subject.trim().toLowerCase() === nextExam.subject.trim().toLowerCase(),
+    );
+    const weeklyMinsForExam = matchingStat?.weeklyMinutes ?? 0;
+    const dueText =
+      nextExam.daysLeft === 0
+        ? 'Today'
+        : nextExam.daysLeft === 1
+          ? 'Tomorrow'
+          : `In ${nextExam.daysLeft} days`;
+
+    advices.push({
+      id: `coach-exam-${nextExam.id}`,
+      priority: nextExam.daysLeft <= 7 && weeklyMinsForExam < 120 ? 'high' : 'medium',
+      category: 'Exam preparation',
+      title: `${nextExam.title} is ${dueText.toLowerCase()}`,
+      message:
+        weeklyMinsForExam < 120
+          ? `You logged ${formatMinutesReadable(weeklyMinsForExam)} for ${nextExam.subject} in the last 7 days. Schedule a focused 45-minute mock test or revision block.`
+          : `Solid prep: ${formatMinutesReadable(weeklyMinsForExam)} logged for ${nextExam.subject} this week. Keep doing light daily recall.`,
+      rationale: `Upcoming exam in ${nextExam.subject} (${dueText.toLowerCase()}).`,
+      cta: { label: `Log ${nextExam.subject}`, type: 'log-subject', subject: nextExam.subject, minutes: 45 },
+    });
+    reminders.push({
+      id: `rem-exam-${nextExam.id}`,
+      title: `${nextExam.title} (${nextExam.subject})`,
+      dueLabel: dueText,
+      urgency: nextExam.daysLeft <= 7 ? 'urgent' : 'normal',
+      cta: { label: `Log ${nextExam.subject}`, type: 'log-subject', subject: nextExam.subject, minutes: 45 },
+    });
+  }
+
+  // Weekly target pacing
+  if (progress.remainingHours > 0.04) {
+    const remainingMins = Math.round(progress.remainingHours * 60);
+    const recommendedBlock = Math.min(60, Math.max(25, Math.round(remainingMins / 7 / 5) * 5));
+    advices.push({
+      id: 'coach-weekly-pace',
+      priority: 'medium',
+      category: 'Weekly pacing',
+      title: `${formatHoursUnit(progress.remainingHours)} left to hit weekly target`,
+      message: `At ${recommendedBlock} minutes per day you will close your ${formatHoursDecimal(weeklyGoalHours)}-hour target cleanly without cramming.`,
+      rationale: `${formatHoursDecimal(progress.weeklyHours)} of ${formatHoursDecimal(weeklyGoalHours)} hrs completed (${progress.percent}%).`,
+      cta: { label: `Start ${recommendedBlock}m Focus`, type: 'open-focus', minutes: recommendedBlock },
+    });
+    reminders.push({
+      id: 'rem-weekly-pace',
+      title: `Aim for ~${recommendedBlock} min/day to close ${formatHoursUnit(progress.remainingHours)} gap`,
+      dueLabel: 'This week',
+      urgency: 'normal',
+      cta: { label: 'Open Focus', type: 'open-focus', minutes: recommendedBlock },
+    });
+  } else {
+    advices.push({
+      id: 'coach-goal-met',
+      priority: 'positive',
+      category: 'Weekly pacing',
+      title: 'Weekly target achieved',
+      message: `You reached ${progress.percent}% of your weekly target (${formatHoursUnit(progress.weeklyHours)}). Use light review sessions to raise weaker subjects.`,
+      rationale: 'Weekly study target reached for the last 7 days.',
+      cta: { label: 'Adjust Weekly Goal', type: 'open-dashboard-goal' },
+    });
+  }
+
+  const highCount = advices.filter((a) => a.priority === 'high').length;
+  const readinessLabel =
+    highCount === 0 ? 'On track' : highCount === 1 ? '1 priority action' : `${highCount} priority actions`;
+
+  const summary =
+    progress.goalMet && inactiveSubjects.length === 0
+      ? 'Your study schedule is balanced and on target. Focus on maintaining confidence and consistency.'
+      : `Based on your last 7 days (${formatHoursDecimal(progress.weeklyHours)} of ${formatHoursDecimal(weeklyGoalHours)} hrs) and ${subjectStats.length} active subjects.`;
+
+  return {
+    readinessLabel,
+    summary,
+    advices,
+    reminders,
+  };
 }

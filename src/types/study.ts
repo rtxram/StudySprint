@@ -1,5 +1,7 @@
 export type ConfidenceRating = 1 | 2 | 3 | 4 | 5;
 
+export type AppTab = 'dashboard' | 'analytics' | 'focus' | 'coach';
+
 export interface StudySession {
   id: string;
   date: string; // YYYY-MM-DD local calendar date
@@ -64,3 +66,65 @@ export interface StudyAppData {
   sessions: StudySession[];
   exams: ExamCountdown[];
 }
+
+export interface Achievement {
+  id: string;
+  title: string;
+  description: string;
+  unlocked: boolean;
+  progressText: string;
+  progressPercent: number;
+  category: 'streak' | 'focus' | 'consistency' | 'mastery';
+}
+
+export interface CoachAction {
+  label: string;
+  type: 'log-subject' | 'open-focus' | 'open-dashboard-goal';
+  subject?: string;
+  minutes?: number;
+}
+
+export interface CoachAdvice {
+  id: string;
+  priority: 'high' | 'medium' | 'positive';
+  category: string;
+  title: string;
+  message: string;
+  rationale: string;
+  cta: CoachAction;
+}
+
+export interface CoachReminder {
+  id: string;
+  title: string;
+  dueLabel: string;
+  urgency: 'urgent' | 'normal' | 'done';
+  cta?: CoachAction;
+}
+
+export interface CoachPlan {
+  readinessLabel: string;
+  summary: string;
+  advices: CoachAdvice[];
+  reminders: CoachReminder[];
+}
+
+export interface ThemePreferences {
+  darkMode: boolean;
+  accentHex: string;
+}
+
+export interface ConfidenceBucket {
+  rating: ConfidenceRating;
+  count: number;
+  totalMinutes: number;
+  sharePercent: number;
+}
+
+export interface WeeklyConsistencyStats {
+  activeDays: number;
+  totalDays: 7;
+  consistencyPercent: number;
+  averageMinutesPerActiveDay: number;
+}
+

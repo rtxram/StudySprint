@@ -14,10 +14,10 @@ export const SmartAlertsPanel: React.FC<SmartAlertsPanelProps> = ({
   return (
     <section id="alerts" aria-labelledby="alerts-heading" className="space-y-3">
       <div className="flex items-baseline justify-between gap-4">
-        <h2 id="alerts-heading" className="font-display text-lg font-semibold text-slate-900">
+        <h2 id="alerts-heading" className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
           Smart Alerts
         </h2>
-        <span className="text-xs text-slate-500 tabular-nums">
+        <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
           Updates live from your study logs
         </span>
       </div>
@@ -33,10 +33,10 @@ export const SmartAlertsPanel: React.FC<SmartAlertsPanelProps> = ({
           const isSuccess = alert.severity === 'success';
 
           const containerClasses = isWarning
-            ? 'border-amber-200 bg-amber-50/70'
+            ? 'border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30'
             : isSuccess
-              ? 'border-emerald-200 bg-emerald-50/70'
-              : 'border-slate-200 bg-white';
+              ? 'border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30'
+              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900';
 
           const labelText = isWarning
             ? alert.kind === 'inactivity'
@@ -47,12 +47,11 @@ export const SmartAlertsPanel: React.FC<SmartAlertsPanelProps> = ({
               : 'Weekly target';
 
           const labelColor = isWarning
-            ? 'text-amber-800'
+            ? 'text-amber-800 dark:text-amber-300'
             : isSuccess
-              ? 'text-emerald-800'
-              : 'text-blue-700';
+              ? 'text-emerald-800 dark:text-emerald-300'
+              : 'text-[var(--accent-text)]';
 
-          // Extract subject name for quick action on inactivity/confidence alerts
           const subjectMatch =
             alert.kind === 'inactivity' && alert.id.startsWith('inactive-')
               ? alert.message.match(/studied\s+(.+?)\s+for\s+/i)?.[1]
@@ -69,18 +68,18 @@ export const SmartAlertsPanel: React.FC<SmartAlertsPanelProps> = ({
               <div className="flex items-start gap-3">
                 <div className="mt-0.5 shrink-0" aria-hidden="true">
                   {isWarning ? (
-                    <AlertTriangle className="h-4 w-4 text-amber-700" />
+                    <AlertTriangle className="h-4 w-4 text-amber-700 dark:text-amber-400" />
                   ) : isSuccess ? (
-                    <CheckCircle2 className="h-4 w-4 text-emerald-700" />
+                    <CheckCircle2 className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
                   ) : (
-                    <Clock className="h-4 w-4 text-blue-600" />
+                    <Clock className="h-4 w-4 text-[var(--accent-text)]" />
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className={`text-xs font-semibold ${labelColor}`}>{labelText}</p>
-                  <p className="mt-1 text-sm font-medium text-slate-900">{alert.message}</p>
+                  <p className="mt-1 text-sm font-medium text-slate-900 dark:text-slate-100">{alert.message}</p>
                   {alert.detail && (
-                    <p className="mt-1 text-xs text-slate-600">{alert.detail}</p>
+                    <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">{alert.detail}</p>
                   )}
                 </div>
               </div>
@@ -90,7 +89,7 @@ export const SmartAlertsPanel: React.FC<SmartAlertsPanelProps> = ({
                   <button
                     type="button"
                     onClick={() => onQuickLogSubject(subjectMatch)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 transition-colors focus-visible:outline-2 focus-visible:outline-blue-600 whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Log {subjectMatch}</span>

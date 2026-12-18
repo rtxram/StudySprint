@@ -20,7 +20,7 @@ export interface SessionFormValues {
 interface SessionFormProps {
   mode: 'create' | 'edit';
   initialValues?: SessionFormValues;
-  prefillSignal?: { subject?: string; minutes?: number; nonce: number };
+  prefillSignal?: { subject?: string; topic?: string; minutes?: number; nonce: number };
   availableSubjects: string[];
   todayStr?: string;
   onSubmit: (values: {
@@ -77,6 +77,9 @@ export const SessionForm: React.FC<SessionFormProps> = ({
       setSubject(prefillSignal.subject);
       setErrors((prev) => ({ ...prev, subject: undefined }));
     }
+    if (prefillSignal.topic !== undefined) {
+      setTopic(prefillSignal.topic);
+    }
     if (prefillSignal.minutes !== undefined) {
       setMinutes(String(prefillSignal.minutes));
       setErrors((prev) => ({ ...prev, minutes: undefined }));
@@ -123,9 +126,9 @@ export const SessionForm: React.FC<SessionFormProps> = ({
           <div className="flex items-center justify-between gap-2">
             <label
               htmlFor={`${idPrefix}-date`}
-              className="block text-sm font-medium text-slate-800"
+              className="block text-sm font-medium text-slate-800 dark:text-slate-200"
             >
-              Date <span className="text-red-600">*</span>
+              Date <span className="text-red-600 dark:text-red-400">*</span>
             </label>
             <div className="flex items-center gap-1.5 text-xs">
               <button
@@ -134,18 +137,18 @@ export const SessionForm: React.FC<SessionFormProps> = ({
                   setDate(todayStr);
                   setErrors((prev) => ({ ...prev, date: undefined }));
                 }}
-                className="font-medium text-blue-600 hover:underline cursor-pointer"
+                className="font-medium text-[var(--accent-text)] hover:underline cursor-pointer"
               >
                 Today
               </button>
-              <span aria-hidden="true" className="text-slate-300">·</span>
+              <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
               <button
                 type="button"
                 onClick={() => {
                   setDate(addDaysISO(todayStr, -1));
                   setErrors((prev) => ({ ...prev, date: undefined }));
                 }}
-                className="font-medium text-slate-600 hover:text-slate-900 hover:underline cursor-pointer"
+                className="font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:underline cursor-pointer"
               >
                 Yesterday
               </button>
@@ -165,16 +168,16 @@ export const SessionForm: React.FC<SessionFormProps> = ({
               }}
               aria-invalid={errors.date ? 'true' : 'false'}
               aria-describedby={errors.date ? `${idPrefix}-date-error` : undefined}
-              className={`w-full rounded-lg border bg-white py-2.5 pl-3 pr-10 font-mono text-sm text-slate-900 focus:outline-none focus:ring-2 ${
+              className={`w-full rounded-lg border bg-white dark:bg-slate-800 py-2.5 pl-3 pr-10 font-mono text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 ${
                 errors.date
                   ? 'border-red-500 focus:border-red-600 focus:ring-red-600/20'
-                  : 'border-slate-300 focus:border-blue-600 focus:ring-blue-600/20'
+                  : 'border-slate-300 dark:border-slate-700 focus:border-[var(--accent)] focus:ring-[var(--accent-soft)]'
               }`}
             />
             <div className="absolute right-2 flex items-center">
               <label
                 htmlFor={`${idPrefix}-date-picker`}
-                className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-800 dark:hover:text-slate-100"
                 title="Open calendar picker"
               >
                 <Calendar className="h-4 w-4" aria-hidden="true" />
@@ -197,7 +200,7 @@ export const SessionForm: React.FC<SessionFormProps> = ({
           </div>
 
           {errors.date && (
-            <p id={`${idPrefix}-date-error`} role="alert" className="mt-1.5 text-xs font-medium text-red-600">
+            <p id={`${idPrefix}-date-error`} role="alert" className="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">
               {errors.date}
             </p>
           )}
@@ -208,9 +211,9 @@ export const SessionForm: React.FC<SessionFormProps> = ({
           <div className="flex items-center justify-between gap-2">
             <label
               htmlFor={`${idPrefix}-minutes`}
-              className="block text-sm font-medium text-slate-800"
+              className="block text-sm font-medium text-slate-800 dark:text-slate-200"
             >
-              Minutes studied <span className="text-red-600">*</span>
+              Minutes studied <span className="text-red-600 dark:text-red-400">*</span>
             </label>
             <div className="flex items-center gap-1.5 text-xs">
               {[25, 45, 60].map((preset) => (
@@ -221,7 +224,7 @@ export const SessionForm: React.FC<SessionFormProps> = ({
                     setMinutes(String(preset));
                     setErrors((prev) => ({ ...prev, minutes: undefined }));
                   }}
-                  className="rounded px-1.5 py-0.5 font-mono font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+                  className="rounded px-1.5 py-0.5 font-mono font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
                 >
                   {preset}m
                 </button>
@@ -241,15 +244,15 @@ export const SessionForm: React.FC<SessionFormProps> = ({
             }}
             aria-invalid={errors.minutes ? 'true' : 'false'}
             aria-describedby={errors.minutes ? `${idPrefix}-minutes-error` : undefined}
-            className={`mt-1.5 w-full rounded-lg border bg-white px-3 py-2.5 font-mono text-sm text-slate-900 focus:outline-none focus:ring-2 ${
+            className={`mt-1.5 w-full rounded-lg border bg-white dark:bg-slate-800 px-3 py-2.5 font-mono text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 ${
               errors.minutes
                 ? 'border-red-500 focus:border-red-600 focus:ring-red-600/20'
-                : 'border-slate-300 focus:border-blue-600 focus:ring-blue-600/20'
+                : 'border-slate-300 dark:border-slate-700 focus:border-[var(--accent)] focus:ring-[var(--accent-soft)]'
             }`}
           />
 
           {errors.minutes && (
-            <p id={`${idPrefix}-minutes-error`} role="alert" className="mt-1.5 text-xs font-medium text-red-600">
+            <p id={`${idPrefix}-minutes-error`} role="alert" className="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">
               {errors.minutes}
             </p>
           )}
@@ -260,9 +263,9 @@ export const SessionForm: React.FC<SessionFormProps> = ({
       <div>
         <label
           htmlFor={`${idPrefix}-subject`}
-          className="block text-sm font-medium text-slate-800"
+          className="block text-sm font-medium text-slate-800 dark:text-slate-200"
         >
-          Subject <span className="text-red-600">*</span>
+          Subject <span className="text-red-600 dark:text-red-400">*</span>
         </label>
         <input
           ref={subjectInputRef}
@@ -276,10 +279,10 @@ export const SessionForm: React.FC<SessionFormProps> = ({
           }}
           aria-invalid={errors.subject ? 'true' : 'false'}
           aria-describedby={errors.subject ? `${idPrefix}-subject-error` : undefined}
-          className={`mt-1.5 w-full rounded-lg border bg-white px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 ${
+          className={`mt-1.5 w-full rounded-lg border bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 ${
             errors.subject
               ? 'border-red-500 focus:border-red-600 focus:ring-red-600/20'
-              : 'border-slate-300 focus:border-blue-600 focus:ring-blue-600/20'
+              : 'border-slate-300 dark:border-slate-700 focus:border-[var(--accent)] focus:ring-[var(--accent-soft)]'
           }`}
         />
         <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Quick subject options">
@@ -296,8 +299,8 @@ export const SessionForm: React.FC<SessionFormProps> = ({
                 aria-pressed={active}
                 className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
                   active
-                    ? 'border-blue-600 bg-blue-50 text-blue-700'
-                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                    : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
                 }`}
               >
                 {item}
@@ -306,7 +309,7 @@ export const SessionForm: React.FC<SessionFormProps> = ({
           })}
         </div>
         {errors.subject && (
-          <p id={`${idPrefix}-subject-error`} role="alert" className="mt-1.5 text-xs font-medium text-red-600">
+          <p id={`${idPrefix}-subject-error`} role="alert" className="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">
             {errors.subject}
           </p>
         )}
@@ -316,9 +319,9 @@ export const SessionForm: React.FC<SessionFormProps> = ({
       <div>
         <label
           htmlFor={`${idPrefix}-topic`}
-          className="block text-sm font-medium text-slate-800"
+          className="block text-sm font-medium text-slate-800 dark:text-slate-200"
         >
-          Topic <span className="text-xs font-normal text-slate-500">(optional)</span>
+          Topic <span className="text-xs font-normal text-slate-500 dark:text-slate-400">(optional)</span>
         </label>
         <input
           id={`${idPrefix}-topic`}
@@ -326,17 +329,17 @@ export const SessionForm: React.FC<SessionFormProps> = ({
           placeholder="e.g. Algebra, Cell Biology, Essay Outline"
           value={topic}
           onChange={(e) => setTopic(e.target.value)}
-          className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+          className="mt-1.5 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-soft)]"
         />
       </div>
 
       {/* Confidence rating (1-5) */}
       <div>
         <div className="flex items-baseline justify-between gap-2">
-          <span id={`${idPrefix}-confidence-label`} className="block text-sm font-medium text-slate-800">
-            Confidence (1 to 5) <span className="text-red-600">*</span>
+          <span id={`${idPrefix}-confidence-label`} className="block text-sm font-medium text-slate-800 dark:text-slate-200">
+            Confidence (1 to 5) <span className="text-red-600 dark:text-red-400">*</span>
           </span>
-          <span className="text-xs font-medium text-slate-600">
+          <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
             {confidence} / 5 · {CONFIDENCE_LABELS[confidence]}
           </span>
         </div>
@@ -360,14 +363,14 @@ export const SessionForm: React.FC<SessionFormProps> = ({
                 aria-label={`Confidence ${level}: ${CONFIDENCE_LABELS[level]}`}
                 className={`flex flex-col items-center justify-center rounded-lg border py-2.5 text-center transition-colors min-h-[44px] cursor-pointer ${
                   selected
-                    ? 'border-blue-600 bg-blue-600 text-white'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-contrast)]'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
                 }`}
               >
                 <span className="font-mono text-sm font-semibold tabular-nums">{level}</span>
                 <span
                   className={`hidden sm:block text-[10px] leading-tight mt-0.5 ${
-                    selected ? 'text-blue-100' : 'text-slate-500'
+                    selected ? 'opacity-90' : 'text-slate-500 dark:text-slate-400'
                   }`}
                 >
                   {CONFIDENCE_LABELS[level]}
@@ -377,7 +380,7 @@ export const SessionForm: React.FC<SessionFormProps> = ({
           })}
         </div>
         {errors.confidence && (
-          <p role="alert" className="mt-1.5 text-xs font-medium text-red-600">
+          <p role="alert" className="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">
             {errors.confidence}
           </p>
         )}
@@ -387,7 +390,7 @@ export const SessionForm: React.FC<SessionFormProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
         <div className="min-h-[20px]">
           {justSaved && (
-            <p role="status" className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+            <p role="status" className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
               <Check className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Session added to history</span>
             </p>
@@ -399,14 +402,14 @@ export const SessionForm: React.FC<SessionFormProps> = ({
             <button
               type="button"
               onClick={onCancel}
-              className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors min-h-[44px] cursor-pointer"
+              className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors min-h-[44px] cursor-pointer"
             >
               Cancel
             </button>
           )}
           <button
             type="submit"
-            className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 min-h-[44px] cursor-pointer"
+            className="rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-5 py-2.5 text-sm font-medium text-[var(--accent-contrast)] transition-colors min-h-[44px] cursor-pointer"
           >
             {mode === 'edit' ? 'Save Changes' : 'Add Study Session'}
           </button>

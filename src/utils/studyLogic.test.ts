@@ -2,12 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   addDaysISO,
+  computeAchievements,
+  computeBestStreak,
+  computeConfidenceDistribution,
   computeDailyTotals,
+  computeLongestSession,
   computeStudyStreak,
   computeSubjectStats,
+  computeWeeklyConsistency,
   diffDaysISO,
   filterSessions,
+  generateCoachPlan,
   generateSmartAlerts,
+  getOverallConfidence,
+  getTodayMinutes,
   getWeakestSubject,
   getWeeklyProgress,
   getWeeklyTotalMinutes,
@@ -18,6 +26,7 @@ import {
   validateSessionInput,
 } from './studyLogic';
 import { createSeedData } from './storage';
+import { getAccentTokens } from './theme';
 
 const TODAY = '2026-12-17';
 
@@ -155,4 +164,63 @@ test('sorting, filtering, daily totals, and streak calculations behave accuratel
   assert.equal(daily[6].minutes, 60);
 
   assert.equal(computeStudyStreak(seed.sessions, TODAY), 4);
+});
+
+test('today minutes, overall confidence, best streak, longest session, and achievements compute cleanly', () => {
+  const seed = createSeedData(TODAY);
+  assert.equal(getTodayMinutes(seed.sessions, TODAY), 60);
+  assert.equal(getOverallConfidence(seed.sessions), 3);
+  assert.equal(computeBestStreak(seed.sessions), 4);
+  assert.equal(computeLongestSession(seed.sessions)?.minutes, 60);
+
+  const achievements = computeAchievements(seed.sessions, seed.weeklyGoalHours, TODAY);
+  const threeDay = achievements.find((a) => a.id === 'streak-3-days');
+  const sevenDay = achievements.find((a) => a.id === 'streak-7-days');
+  const deepFocus = achievements.find((a) => a.id === 'longest-60');
+  const wellRounded = achievements.find((a) => a.id === 'balanced-subjects');
+
+  assert.equal(threeDay?.unlocked, true);
+  assert.equal(sevenDay?.unlocked, false);
+  assert.equal(deepFocus?.unlocked, true);
+  assert.equal(wellRounded?.unlocked, true);
+});
+
+test('confidence distribution and weekly consistency compute accurate metrics', () => {
+  const seed = createSeedData(TODAY);
+  const dist = computeConfidenceDistribution(seed.sessions);
+  assert.equal(dist.length, 5);
+  assert.equal(dist[0].rating, 5);
+  assert.equal(dist[4].rating, 1);
+  assert.equal(dist.reduce((sum, b) => sum + b.count, 0), seed.sessions.length);
+
+  const consistency = computeWeeklyConsistency(seed.sessions, TODAY);
+  assert.equal(consistency.activeDays, 4);
+  assert.equal(consistency.totalDays, 7);
+  assert.equal(consistency.consistencyPercent, 57);
+  assert.equal(consistency.averageMinutesPerActiveDay, 45);
+});
+
+test('Coach plan generates actionable guidance and reminders without exposing rule/API jargon', () => {
+  const seed = createSeedData(TODAY);
+  const plan = generateCoachPlan(seed.sessions, seed.exams, seed.weeklyGoalHours, TODAY);
+  assert.ok(plan.advices.some((a) => a.id === 'coach-inactive-science'));
+  assert.ok(plan.advices.some((a) => a.id === 'coach-weakest-history'));
+  assert.ok(plan.advices.some((a) => a.id.startsWith('coach-exam-')));
+  assert.ok(plan.reminders.length >= 3);
+
+  const serialized = JSON.stringify(plan).toLowerCase();
+  assert.equal(serialized.includes('offline rule'), false);
+  assert.equal(serialized.includes('rule-based'), false);
+  assert.equal(serialized.includes('no api'), false);
+
+  const emptyPlan = generateCoachPlan([], [], 10, TODAY);
+  assert.equal(emptyPlan.advices[0].id, 'coach-start');
+});
+
+test('getAccentTokens ensures readable contrast for dark and light theme colors', () => {
+  const brightYellow = getAccentTokens('#FACC15');
+  assert.equal(brightYellow.accentContrast, '#0F172A');
+
+  const deepBlue = getAccentTokens('#2563EB');
+  assert.equal(deepBlue.accentContrast, '#FFFFFF');
 });
